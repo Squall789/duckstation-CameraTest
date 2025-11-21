@@ -1,4 +1,5 @@
 #include "screenshot_3d.h"
+#include "cpu_core.h"
 #include "gpu.h"
 #include "host.h"
 #include "system.h"
@@ -11,8 +12,8 @@
 
 #include "util/imgui_manager.h"
 
-#include "fmt/format.h"
 #include "fmt/chrono.h"
+#include "fmt/format.h"
 #include "fpng.h"
 #include "imgui.h"
 #include "xxhash.h"
@@ -30,7 +31,8 @@
 namespace Screenshot3D {
 namespace {
 
-enum {
+enum
+{
   TEXTURE_MODE_FULL = 0,
   TEXTURE_MODE_CROPPED = 1,
   TEXTURE_MODE_PACKED = 2
@@ -49,15 +51,15 @@ struct Config
 
 struct Vertex
 {
-  s16 Sx, Sy;      // screen coordinate, output of RTPS
-  float x, y, z;   // XYZ before projection, high precision
-  u32 generation;  // generation number, used to recycle old verts
+  s16 Sx, Sy;     // screen coordinate, output of RTPS
+  float x, y, z;  // XYZ before projection, high precision
+  u32 generation; // generation number, used to recycle old verts
 };
 
 struct Poly
 {
   GPUBackendDrawPolygonCommand::Vertex v[4];
-  std::array<float, 3> v_3d[4];  // 3D vert positions
+  std::array<float, 3> v_3d[4]; // 3D vert positions
 
   u8 is_quad : 1;
   u8 is_rect : 1;
@@ -77,7 +79,7 @@ struct TextureState
   u16 texture_page_x_base : 4;
   u16 texture_page_y_base : 1;
   u16 transparency_enable : 1;
-  u16 texture_mode: 2;
+  u16 texture_mode : 2;
 
   u16 palette;
 
@@ -96,16 +98,9 @@ struct TextureState
   // For use as unordered_map key
   u64 PackIntoU64() const
   {
-    return
-      (u64(texture_page_x_base) << 0) |
-      (u64(texture_page_y_base) << 4) |
-      (u64(transparency_enable) << 5) |
-      (u64(texture_mode) << 6) |
-      (u64(palette) << 16) |
-      (u64(window.and_x) << 32) |
-      (u64(window.and_y) << 40) |
-      (u64(window.or_x) << 48) |
-      (u64(window.or_y) << 56);
+    return (u64(texture_page_x_base) << 0) | (u64(texture_page_y_base) << 4) | (u64(transparency_enable) << 5) |
+           (u64(texture_mode) << 6) | (u64(palette) << 16) | (u64(window.and_x) << 32) | (u64(window.and_y) << 40) |
+           (u64(window.or_x) << 48) | (u64(window.or_y) << 56);
   }
 };
 
@@ -138,10 +133,7 @@ struct UVBlob
 
   bool Collides(const UVBlob& other) const
   {
-    return !(
-      (other.min_u > max_u || other.max_u < min_u) ||
-      (other.min_v > max_v || other.max_v < min_v)
-    );
+    return !((other.min_u > max_u || other.max_u < min_u) || (other.min_v > max_v || other.max_v < min_v));
   }
 };
 
@@ -149,7 +141,7 @@ struct TextureImage
 {
   Common::RGBA8Image pixbuf;
   std::string filename;
-  bool semitransparency;  // uses Alpha=50% for texels with the semitransparent bit?
+  bool semitransparency; // uses Alpha=50% for texels with the semitransparent bit?
   bool is_written = false;
 
   void HashAndAssignFileName();
@@ -297,13 +289,15 @@ bool WantsModifyNCLIP()
 
 void ModifyNCLIP(s64& value)
 {
-  if (value == 0) value = 1;  // prevent culling zero-screen-space tris
+  if (value == 0)
+    value = 1; // prevent culling zero-screen-space tris
 
   if (s_config.disable_culling)
-    if (value < 0) value = -value;  // back-facing -> front-facing
+    if (value < 0)
+      value = -value; // back-facing -> front-facing
 
   if (s_config.shoot_front_and_back && !s_in_front_phase)
-    value = -value;                 // back-facing <-> front-facing
+    value = -value; // back-facing <-> front-facing
 }
 
 bool ShouldUsePGXP()
@@ -383,12 +377,8 @@ bool WantsPolygon()
   return s_running;
 }
 
-static TextureIndex AssignPolyToTexture(
-  const Poly& poly,
-  GPUDrawModeReg mode_reg,
-  u16 palette_reg,
-  GPUTextureWindow texture_window
-)
+static TextureIndex AssignPolyToTexture(const Poly& poly, GPUDrawModeReg mode_reg, u16 palette_reg,
+                                        GPUTextureWindow texture_window)
 {
   TextureState tstate;
 
@@ -439,14 +429,9 @@ static bool Lookup3DVertsForPoly(const Vertex* v3d[4], const Poly& poly)
   return true;
 }
 
-void DrawPolygon(
-  GPURenderCommand rc,
-  const GPUBackendDrawPolygonCommand::Vertex verts[4],
-  GPUDrawModeReg mode_reg,
-  u16 palette_reg,
-  GPUTextureWindow texture_window,
-  const std::array<float, 3> pgxp_v[4]
-) {
+void DrawPolygon(GPURenderCommand rc, const GPUBackendDrawPolygonCommand::Vertex verts[4], GPUDrawModeReg mode_reg,
+                 u16 palette_reg, GPUTextureWindow texture_window, const std::array<float, 3> pgxp_v[4])
+{
   Poly poly;
 
   poly.is_quad = rc.quad_polygon;
@@ -505,15 +490,8 @@ bool WantsRectangle()
   return s_running && s_config.in_2d_mode;
 }
 
-void DrawRectangle(
-  GPURenderCommand rc,
-  GPUBackendDrawPolygonCommand::Vertex vert,
-  u16 width,
-  u16 height,
-  GPUDrawModeReg mode_reg,
-  u16 palette_reg,
-  GPUTextureWindow texture_window
-)
+void DrawRectangle(GPURenderCommand rc, GPUBackendDrawPolygonCommand::Vertex vert, u16 width, u16 height,
+                   GPUDrawModeReg mode_reg, u16 palette_reg, GPUTextureWindow texture_window)
 {
   Poly poly;
 
@@ -591,11 +569,7 @@ bool WantsUpdateFromVRAM()
   return true;
 }
 
-static void FillTextureFromVRAM(
-  Texture& texture,
-  const u16* vram_ptr,
-  u32 dst_x, u32 dst_y
-)
+static void FillTextureFromVRAM(Texture& texture, const u16* vram_ptr, u32 dst_x, u32 dst_y)
 {
 #define GetPixel(x, y) (vram_ptr[VRAM_WIDTH * (y) + (x)])
   const auto draw_mode = texture.tstate;
@@ -620,40 +594,31 @@ static void FillTextureFromVRAM(
       u16 texture_color;
       if (texture_mode == GPUTextureMode::Palette4Bit)
       {
-        const u16 palette_value = GetPixel(
-          (draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x / 4)) % VRAM_WIDTH,
-          (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT
-        );
+        const u16 palette_value =
+          GetPixel((draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x / 4)) % VRAM_WIDTH,
+                   (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT);
         const u16 palette_index = (palette_value >> ((texcoord_x % 4) * 4)) & 0x0Fu;
-        texture_color = GetPixel(
-          (palette.GetXBase() + ZeroExtend32(palette_index)) % VRAM_WIDTH,
-          palette.GetYBase()
-        );
+        texture_color = GetPixel((palette.GetXBase() + ZeroExtend32(palette_index)) % VRAM_WIDTH, palette.GetYBase());
       }
       else if (texture_mode == GPUTextureMode::Palette8Bit)
       {
-        const u16 palette_value = GetPixel(
-          (draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x / 2)) % VRAM_WIDTH,
-          (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT
-        );
+        const u16 palette_value =
+          GetPixel((draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x / 2)) % VRAM_WIDTH,
+                   (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT);
         const u16 palette_index = (palette_value >> ((texcoord_x % 2) * 8)) & 0xFFu;
-        texture_color = GetPixel(
-          (palette.GetXBase() + ZeroExtend32(palette_index)) % VRAM_WIDTH,
-          palette.GetYBase()
-        );
+        texture_color = GetPixel((palette.GetXBase() + ZeroExtend32(palette_index)) % VRAM_WIDTH, palette.GetYBase());
       }
-      else {
-        texture_color = GetPixel(
-          (draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x)) % VRAM_WIDTH,
-          (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT
-        );
+      else
+      {
+        texture_color = GetPixel((draw_mode.GetTexturePageBaseX() + ZeroExtend32(texcoord_x)) % VRAM_WIDTH,
+                                 (draw_mode.GetTexturePageBaseY() + ZeroExtend32(texcoord_y)) % VRAM_HEIGHT);
       }
 
       // Black with transparent bit clear is always discarded
       // => Alpha = 0%
       if (texture_color == 0)
       {
-        pixbuf.SetPixel(image_x, image_y, 0);  // transparent black
+        pixbuf.SetPixel(image_x, image_y, 0); // transparent black
         continue;
       }
 
@@ -806,33 +771,22 @@ void TextureImage::HashAndAssignFileName()
   const size_t size = width * height * sizeof(u32);
   XXH128_hash_t hash = XXH3_128bits(pixbuf.GetPixels(), size);
 
-  filename = fmt::format(
-    "{:016X}{:016X}{}",
-    hash.high64,
-    hash.low64 ^ width,  // add dependence on dimensions
-    semitransparency ? "t" : ""
-  );
+  filename = fmt::format("{:016X}{:016X}{}", hash.high64,
+                         hash.low64 ^ width, // add dependence on dimensions
+                         semitransparency ? "t" : "");
 }
 
-static bool SavePNG(
-  const std::string& png_path,
-  const Common::RGBA8Image& pixbuf,
-  std::vector<u8>& scratch_space
-)
+static bool SavePNG(const std::string& png_path, const Common::RGBA8Image& pixbuf, std::vector<u8>& scratch_space)
 {
   scratch_space.clear();
 
   // fpng is significantly faster than image.SaveToFile
   // which calls stb_image
-  bool res =
-    fpng::fpng_encode_image_to_memory(
-      pixbuf.GetPixels(),
-      pixbuf.GetWidth(),
-      pixbuf.GetHeight(),
-      4,                        // RGBA, 4 channels
-      scratch_space,
-      fpng::FPNG_ENCODE_SLOWER  // 2-pass encoder for better filesize
-    );
+  bool res = fpng::fpng_encode_image_to_memory(pixbuf.GetPixels(), pixbuf.GetWidth(), pixbuf.GetHeight(),
+                                               4, // RGBA, 4 channels
+                                               scratch_space,
+                                               fpng::FPNG_ENCODE_SLOWER // 2-pass encoder for better filesize
+  );
   if (!res)
     return false;
 
@@ -858,10 +812,7 @@ static void DumpTextures(const std::string& dump_directory)
     if (texture.image->filename.empty())
       continue;
 
-    const std::string path = Path::Combine(
-      dump_directory,
-      fmt::format("{}.png", texture.image->filename)
-    );
+    const std::string path = Path::Combine(dump_directory, fmt::format("{}.png", texture.image->filename));
 
     if (FileSystem::FileExists(path.c_str()))
       continue;
@@ -873,16 +824,14 @@ static void DumpTextures(const std::string& dump_directory)
   }
 
   const auto end_t = std::chrono::steady_clock::now();
-  fmt::print(
-    "Dumping textures took {:.2f} seconds.\n",
-    std::chrono::duration_cast<std::chrono::milliseconds>(end_t - begin_t).count() / 1000.0
-  );
+  fmt::print("Dumping textures took {:.2f} seconds.\n",
+             std::chrono::duration_cast<std::chrono::milliseconds>(end_t - begin_t).count() / 1000.0);
 }
 
 ////////////////////////////////////
 // Write OBJ/MTL
 ////////////////////////////////////
-template <class T>
+template<class T>
 static bool VectorContains(const std::vector<T>& vec, const T& x)
 {
   for (const auto& elem : vec)
@@ -978,10 +927,7 @@ static float ConvertTexcoord(u32 texcoord, u32 width)
   return (float(texcoord) + 0.5f) / float(width);
 }
 
-static void WriteOBJ(
-  const std::string& dump_directory,
-  const std::string& filename
-)
+static void WriteOBJ(const std::string& dump_directory, const std::string& filename)
 {
   const std::string obj_path = Path::Combine(dump_directory, fmt::format("{}.obj", filename));
   const std::string mtl_path = Path::Combine(dump_directory, fmt::format("{}.mtl", filename));
@@ -1017,16 +963,8 @@ static void WriteOBJ(
 
       for (int i = 0; i < poly.NumVerts(); ++i)
       {
-        fmt::print(
-          obj_fp,
-          "v {} {} {} {:.3f} {:.3f} {:.3f}\n",
-          poly.v_3d[i][0],
-          -poly.v_3d[i][1],
-          -poly.v_3d[i][2],
-          poly.v[i].r / 255.f,
-          poly.v[i].g / 255.f,
-          poly.v[i].b / 255.f
-        );
+        fmt::print(obj_fp, "v {} {} {} {:.3f} {:.3f} {:.3f}\n", poly.v_3d[i][0], -poly.v_3d[i][1], -poly.v_3d[i][2],
+                   poly.v[i].r / 255.f, poly.v[i].g / 255.f, poly.v[i].b / 255.f);
       }
     }
     else // 2D mode
@@ -1038,16 +976,8 @@ static void WriteOBJ(
 
       for (int i = 0; i < poly.NumVerts(); ++i)
       {
-        fmt::print(
-          obj_fp,
-          "v {} {} {} {:.3f} {:.3f} {:.3f}\n",
-          poly.v[i].x,
-          -poly.v[i].y,
-          z,
-          poly.v[i].r / 255.f,
-          poly.v[i].g / 255.f,
-          poly.v[i].b / 255.f
-        );
+        fmt::print(obj_fp, "v {} {} {} {:.3f} {:.3f} {:.3f}\n", poly.v[i].x, -poly.v[i].y, z, poly.v[i].r / 255.f,
+                   poly.v[i].g / 255.f, poly.v[i].b / 255.f);
       }
     }
 
@@ -1091,13 +1021,10 @@ static void WriteOBJ(
     }
 
     // usemtl - Material
-    const bool needs_usemtl = (
-      prev_poly == nullptr ||
-      poly.texture_enable != prev_poly->texture_enable ||
-      poly.texture_index != prev_poly->texture_index ||
-      poly.transparency_enable != prev_poly->transparency_enable ||
-      poly.transparency_mode != prev_poly->transparency_mode
-    );
+    const bool needs_usemtl =
+      (prev_poly == nullptr || poly.texture_enable != prev_poly->texture_enable ||
+       poly.texture_index != prev_poly->texture_index || poly.transparency_enable != prev_poly->transparency_enable ||
+       poly.transparency_mode != prev_poly->transparency_mode);
     if (needs_usemtl)
     {
       FormatMtlNameForPoly(mtl_name, poly);
@@ -1126,6 +1053,62 @@ static void WriteOBJ(
 
   std::fflush(obj_fp);
   std::fflush(mtl_fp);
+}
+
+static void WriteCameraData(const std::string& dump_directory, const std::string& filename)
+{
+  const std::string camera_path = Path::Combine(dump_directory, fmt::format("{}_camera.json", filename));
+
+  const auto camera_file = FileSystem::OpenManagedCFile(camera_path.c_str(), "wb");
+  if (!camera_file)
+  {
+    Host::AddFormattedOSDMessage(10.0f, "Couldn't open camera file in '%s'", dump_directory.c_str());
+    return;
+  }
+
+  const auto fp = camera_file.get();
+  const auto& regs = CPU::g_state.gte_regs;
+
+  // Write JSON manually for simplicity
+  fmt::print(fp, "{{\n");
+
+  // Rotation matrix
+  fmt::print(fp, "  \"rotation_matrix\": [\n");
+  for (int i = 0; i < 3; i++)
+  {
+    fmt::print(fp, "    [");
+    for (int j = 0; j < 3; j++)
+    {
+      fmt::print(fp, "{}", regs.RT[i][j]);
+      if (j < 2)
+        fmt::print(fp, ", ");
+    }
+    fmt::print(fp, "]{}", (i < 2) ? ",\n" : "\n");
+  }
+  fmt::print(fp, "  ],\n");
+
+  // Translation vector
+  fmt::print(fp, "  \"translation\": [{}, {}, {}],\n", regs.TR[0], regs.TR[1], regs.TR[2]);
+
+  // Projection settings
+  fmt::print(fp, "  \"projection_h\": {},\n", regs.H);
+  fmt::print(fp, "  \"screen_offset_x\": {},\n", regs.OFX);
+  fmt::print(fp, "  \"screen_offset_y\": {},\n", regs.OFY);
+
+  // Notes
+  fmt::print(fp, "  \"notes\": {{\n");
+  fmt::print(fp, "    \"rotation_matrix_format\": \"16-bit fixed-point (divide by 4096.0 for float)\",\n");
+  fmt::print(fp, "    \"translation_format\": \"32-bit fixed-point (divide by 4096.0 for float)\",\n");
+  fmt::print(fp, "    \"projection_h_format\": \"16-bit unsigned integer (perspective division constant)\",\n");
+  fmt::print(fp, "    \"screen_offset_format\": \"32-bit fixed-point (divide by 65536.0 for float)\",\n");
+  fmt::print(fp, "    \"coordinate_system\": \"PS1 GTE coordinates (Y-up, Z-forward in view space)\"\n");
+  fmt::print(fp, "  }}\n");
+
+  fmt::print(fp, "}}\n");
+
+  std::fflush(fp);
+
+  fmt::print("Wrote camera data to {}_camera.json.\n", filename);
 }
 
 ////////////////////////////////////
@@ -1195,6 +1178,7 @@ static void TakeShot()
 
   DumpTextures(dump_directory);
   WriteOBJ(dump_directory, filename);
+  WriteCameraData(dump_directory, filename);
 
   s_shots_taken++;
 
@@ -1208,19 +1192,14 @@ static void RecycleVertsAtFrameEnd()
   if (s_frame_counter < VERTEX_RECYCLE_PERIOD)
     return;
 
-  std::erase_if(s_vertex_cache, [](const auto& kv) {
-    return kv.second.generation <= s_frame_counter - VERTEX_RECYCLE_PERIOD;
-  });
+  std::erase_if(s_vertex_cache,
+                [](const auto& kv) { return kv.second.generation <= s_frame_counter - VERTEX_RECYCLE_PERIOD; });
 }
 
 static void FinishFrame()
 {
-  fmt::print(
-    "Got {} vertices, {} polys, {} textures.\n",
-    s_vertex_cache.size(),
-    s_poly_buffer.size(),
-    s_textures.size()
-  );
+  fmt::print("Got {} vertices, {} polys, {} textures.\n", s_vertex_cache.size(), s_poly_buffer.size(),
+             s_textures.size());
 
   if (!s_config.is_dry_run)
   {
@@ -1299,10 +1278,7 @@ void DrawGuiWindow()
 {
   const float framebuffer_scale = Host::GetOSDScale();
 
-  ImGui::SetNextWindowSize(
-    ImVec2(400.0f * framebuffer_scale, 190.0f * framebuffer_scale),
-    ImGuiCond_Once
-  );
+  ImGui::SetNextWindowSize(ImVec2(400.0f * framebuffer_scale, 190.0f * framebuffer_scale), ImGuiCond_Once);
 
   if (!ImGui::Begin("3D Screenshot", nullptr))
   {
@@ -1355,52 +1331,46 @@ void DrawGuiWindow()
   ImGui::RadioButton("Cropped", &s_ui_config.texture_mode, TEXTURE_MODE_CROPPED);
   ImGui::SameLine();
   ImGui::RadioButton("Packed", &s_ui_config.texture_mode, TEXTURE_MODE_PACKED);
-  HelpIcon(
-    "Controls how textures are dumped to image files.\n"
-    "No visible effect on the model.\n"
-    "\n"
-    "FULL:\n"
-    "  Dumps the entire 256x256 texel space with the current palette.\n"
-    "  This is the only mode which lets you see the unused parts of\n"
-    "  textures, but it will also generally contain junk data in the\n"
-    "  wrong pixel format/palette that was packed nearby in VRAM.\n"
-    "  \n"
-    "  Also best for reusing textures between shots; the other\n"
-    "  modes are more sensitive to the exact scene contents.\n"
-    "\n"
-    "CROPPED:\n"
-    "  Like FULL, but crops each image down from 256x256 to just the\n"
-    "  region that is actually used. Removes junk data from the edges.\n"
-    "\n"
-    "PACKED:\n"
-    "  Packs multiple cropped textures with different palettes together\n"
-    "  into 256x256 texel space, located at the same place they would\n"
-    "  be with FULL. Resembles the way textures were packed in VRAM."
-  );
+  HelpIcon("Controls how textures are dumped to image files.\n"
+           "No visible effect on the model.\n"
+           "\n"
+           "FULL:\n"
+           "  Dumps the entire 256x256 texel space with the current palette.\n"
+           "  This is the only mode which lets you see the unused parts of\n"
+           "  textures, but it will also generally contain junk data in the\n"
+           "  wrong pixel format/palette that was packed nearby in VRAM.\n"
+           "  \n"
+           "  Also best for reusing textures between shots; the other\n"
+           "  modes are more sensitive to the exact scene contents.\n"
+           "\n"
+           "CROPPED:\n"
+           "  Like FULL, but crops each image down from 256x256 to just the\n"
+           "  region that is actually used. Removes junk data from the edges.\n"
+           "\n"
+           "PACKED:\n"
+           "  Packs multiple cropped textures with different palettes together\n"
+           "  into 256x256 texel space, located at the same place they would\n"
+           "  be with FULL. Resembles the way textures were packed in VRAM.");
 
   ImGui::Checkbox("Disable Culling", &s_ui_config.disable_culling);
-  HelpIcon(
-    "Disables culling of back-facing or zero-size tris by tricking\n"
-    "the game into into thinking all tris are front-facing.\n"
-    "\n"
-    "Works in most games."
-  );
+  HelpIcon("Disables culling of back-facing or zero-size tris by tricking\n"
+           "the game into into thinking all tris are front-facing.\n"
+           "\n"
+           "Works in most games.");
 
   ImGui::SameLine();
   ImGui::Text("        ");
   ImGui::SameLine();
 
   ImGui::Checkbox("Capture Front & Back", &s_ui_config.shoot_front_and_back);
-  HelpIcon(
-    "Captures both front- and back-facing polys. May work when \"Disable\n"
-    "Culling\" doesn't. Fixes eg. Ape Escape.\n"
-    "\n"
-    "Works by capturing once with regular culling, rewinding via save\n"
-    "state, and capturing again with reversed culling.\n"
-    "\n"
-    "To prevent you from moving during the two \"exposures\", input is\n"
-    "disabled while capturing (or is supposed to be...)."
-  );
+  HelpIcon("Captures both front- and back-facing polys. May work when \"Disable\n"
+           "Culling\" doesn't. Fixes eg. Ape Escape.\n"
+           "\n"
+           "Works by capturing once with regular culling, rewinding via save\n"
+           "state, and capturing again with reversed culling.\n"
+           "\n"
+           "To prevent you from moving during the two \"exposures\", input is\n"
+           "disabled while capturing (or is supposed to be...).");
 
   if (!g_settings.gpu_pgxp_enable)
     ImGui::BeginDisabled();
@@ -1409,31 +1379,27 @@ void DrawGuiWindow()
   ImGui::Text("(currently %s)", g_settings.gpu_pgxp_enable ? "ON" : "OFF");
   if (!g_settings.gpu_pgxp_enable)
     ImGui::EndDisabled();
-  HelpIcon(
-    "Experimental option! Use PGXP to track vertex positions.\n"
-    "Try this if 3D screenshots don't work for your game, but\n"
-    "PGXP does.\n"
-    "\n"
-    "PGXP MUST be enabled for this to work. Turn it on under:\n"
-    "\n"
-    "> Settings > Enhancements > PGXP > Geometry Correction\n"
-    "\n"
-    "For best results also turn on CPU Mode:\n"
-    "\n"
-    "> Settings > Enhancements > PGXP > CPU Mode (Very Slow)"
-  );
+  HelpIcon("Experimental option! Use PGXP to track vertex positions.\n"
+           "Try this if 3D screenshots don't work for your game, but\n"
+           "PGXP does.\n"
+           "\n"
+           "PGXP MUST be enabled for this to work. Turn it on under:\n"
+           "\n"
+           "> Settings > Enhancements > PGXP > Geometry Correction\n"
+           "\n"
+           "For best results also turn on CPU Mode:\n"
+           "\n"
+           "> Settings > Enhancements > PGXP > CPU Mode (Very Slow)");
 
   ImGui::Checkbox("2D Mode", &s_ui_config.in_2d_mode);
-  HelpIcon(
-    "Dumps 2D polys instead of the reconstructed 3D scene.\n"
-    "Gives an exploded view, where drawing order is converted\n"
-    "to Z depth.\n"
-    "\n"
-    "Good for pre-rendered backgrounds, 2D games... or for fun.\n"
-    "\n"
-    "Expect UV issues on 2D elements drawn in 3D space,\n"
-    "especially along the bottom-right edges.\n"
-  );
+  HelpIcon("Dumps 2D polys instead of the reconstructed 3D scene.\n"
+           "Gives an exploded view, where drawing order is converted\n"
+           "to Z depth.\n"
+           "\n"
+           "Good for pre-rendered backgrounds, 2D games... or for fun.\n"
+           "\n"
+           "Expect UV issues on 2D elements drawn in 3D space,\n"
+           "especially along the bottom-right edges.\n");
 
   /*
   ImGui::Checkbox("Dry Run", &s_ui_config.is_dry_run);
