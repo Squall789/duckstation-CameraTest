@@ -1099,6 +1099,8 @@ static void WriteCameraData(const std::string& dump_directory, const std::string
   fmt::print(fp, "  \"notes\": {{\n");
   fmt::print(fp, "    \"rotation_matrix_format\": \"16-bit fixed-point (divide by 4096.0 for float)\",\n");
   fmt::print(fp, "    \"translation_format\": \"32-bit fixed-point (divide by 4096.0 for float)\",\n");
+  fmt::print(fp, "    \"projection_h_format\": \"16-bit unsigned integer (perspective division constant)\",\n");
+  fmt::print(fp, "    \"screen_offset_format\": \"32-bit fixed-point (divide by 65536.0 for float)\",\n");
   fmt::print(fp, "    \"coordinate_system\": \"PS1 GTE coordinates (Y-up, Z-forward in view space)\"\n");
   fmt::print(fp, "  }}\n");
 
